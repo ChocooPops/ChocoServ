@@ -10,11 +10,22 @@ import { NewsVideoRunningService } from 'src/news-video-running/service/news-vid
 import { StatUserService } from 'src/stat-user/service/stat-user.service';
 import { MediaType } from 'src/media/dto/media-type.enum';
 import { Movie } from 'src/movie/dto/movie.interface';
+import { ActiveStream } from '../dto/active-stream.interface';
 
 @Injectable()
 export class StreamService {
 
     private readonly MAX_CHUNK_SIZE = 10 * 1024 * 1024;
+
+    // A video player does not keep one connection open for the whole playback:
+    // it chains Range requests (max 10 MB here), pausing between them when its
+    // buffer is full. A session is therefore considered "alive" while a request
+    // is in progress OR the last request ended less than this delay ago.
+    // 10 MB ≈ 80 s of video at 1 Mbps, hence a 90 s margin.
+    private readonly STREAM_IDLE_TIMEOUT_MS = 90 * 1000;
+
+    // userId -> current playback (only one movie/episode at a time per user)
+    private readonly activeStreams = new Map<number, ActiveStream>();
 
     constructor(private readonly movieService: MovieService,
         private readonly seriesService: SeriesService,
@@ -55,12 +66,88 @@ export class StreamService {
         }
     }
 
+    private getClientKey(req: Request): string {
+        return typeof req.query.token === 'string' ? req.query.token : '';
+    }
+
+    private isSessionAlive(session: ActiveStream): boolean {
+        return session.response !== null
+            || Date.now() - session.lastActivity < this.STREAM_IDLE_TIMEOUT_MS;
+    }
+
+    /**
+     * Reserves the user's single video stream for this response.
+     *  - ANOTHER device is still playing a video (active session) → null (rejected).
+     *  - The SAME player (next chunk, seek, video switch) → takes over
+     *    immediately and its previous stream, if still open, is cut:
+     *    never two open streams, and no waiting during a seek.
+     * Synchronous: no race condition possible between two requests.
+     */
+    private acquireStreamSlot(userId: number, clientKey: string, mediaId: number, mediaType: MediaType, res: Response): ActiveStream | null {
+        const current = this.activeStreams.get(userId);
+
+        if (current && this.isSessionAlive(current) && current.clientKey !== clientKey) {
+            return null;
+        }
+
+        const session: ActiveStream = { clientKey, mediaType, mediaId, response: res, lastActivity: Date.now() };
+        this.activeStreams.set(userId, session);
+
+        // Cut the same player's previous stream (abandoned on seek / video switch)
+        current?.response?.destroy();
+
+        return session;
+    }
+
+    /**
+     * Closes the session's stream.
+     * @param playbackOver true if the player will not request anything more for
+     *        this media (connection cut by the client, or end of file sent):
+     *        the lock is then released immediately instead of waiting for
+     *        STREAM_IDLE_TIMEOUT_MS.
+     */
+    private releaseStreamSlot(userId: number, session: ActiveStream, playbackOver: boolean): void {
+        session.response = null;
+        session.lastActivity = Date.now();
+
+        if (playbackOver && this.activeStreams.get(userId) === session) {
+            this.activeStreams.delete(userId);
+        }
+    }
+
     private async streamVideo(userId: number, mediaId: number, path: string, videoDuration: number, req: Request, res: Response, mediaType: MediaType): Promise<any> {
         let stream: fs.ReadStream | null = null;
+        // true if this response contains the end of the file
+        let isLastChunk = false;
 
         try {
             if (!path || !this.fileExists(path)) {
                 return res.status(404).send('File not found');
+            }
+
+            // Only one open video stream (movie/episode) at a time per user
+            const isLimited = mediaType === MediaType.MOVIE || mediaType === MediaType.EPISODE;
+            if (isLimited) {
+                // The client may have disconnected during the database lookup (before
+                // reaching this point): 'close' has already fired, so reserve nothing.
+                if (res.destroyed || !res.socket || res.socket.destroyed) {
+                    return;
+                }
+
+                const session = this.acquireStreamSlot(userId, this.getClientKey(req), mediaId, mediaType, res);
+                if (!session) {
+                    return res.status(409).json({
+                        statusCode: 409,
+                        message: 'A video is already playing for this user',
+                    });
+                }
+
+                res.on('close', () => {
+                    // Response interrupted before the end = the client cut the connection
+                    // (player closed, or a seek that will immediately send a new request).
+                    const abortedByClient = !res.writableFinished;
+                    this.releaseStreamSlot(userId, session, abortedByClient || isLastChunk);
+                });
             }
 
             const stat = fs.statSync(path);
@@ -82,7 +169,7 @@ export class StreamService {
                 return res.send('Requested range not satisfiable');
             }
 
-            // Fix 1 : Limiter la taille du chunk
+            // Fix 1: Limit the chunk size
             const requestedEnd = parts[1] ? parseInt(parts[1], 10) : fileSize - 1;
             const end = Math.min(
                 requestedEnd,
@@ -96,12 +183,13 @@ export class StreamService {
             }
 
             const chunkSize = end - start + 1;
+            isLastChunk = end === fileSize - 1;
 
-            // Fix 2 : Créer le stream avec highWaterMark contrôlé
+            // Fix 2: Create the stream with a controlled highWaterMark
             stream = fs.createReadStream(path, {
                 start,
                 end,
-                highWaterMark: 1024 * 1024, // Lecture par morceaux de 1 Mo
+                highWaterMark: 1024 * 1024, // Read in 1 MB pieces
             });
 
             res.status(206).set({
@@ -119,23 +207,23 @@ export class StreamService {
 
             stream.on('error', (error: Error) => {
                 console.error(`[StreamVideo] Stream error: ${error.message}`);
-                // Fix 3 : Détruire proprement le stream en cas d'erreur
+                // Fix 3: Cleanly destroy the stream on error
                 stream?.destroy();
                 if (!res.headersSent) {
                     res.status(500).send('Stream error');
                 }
             });
 
-            // Fix 3 : Détruire le stream quand le client se déconnecte
+            // Fix 3: Destroy the stream when the client disconnects
             req.on('close', () => {
                 stream?.destroy();
             });
 
             res.on('close', () => {
-                // Fix 3 : Stopper la lecture disque immédiatement
+                // Fix 3: Stop reading from disk immediately
                 stream?.destroy();
 
-                // Fix 4 : Calcul de progression basé sur la position réelle
+                // Fix 4: Compute progress from the actual byte position
                 const lastBytePosition = start + bytesStreamed;
                 const watchProgress = (lastBytePosition / fileSize) * 100;
 
