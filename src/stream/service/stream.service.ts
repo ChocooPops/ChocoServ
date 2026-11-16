@@ -17,12 +17,13 @@ export class StreamService {
 
     private readonly MAX_CHUNK_SIZE = 10 * 1024 * 1024;
 
-    // A video player does not keep one connection open for the whole playback:
-    // it chains Range requests (max 10 MB here), pausing between them when its
-    // buffer is full. A session is therefore considered "alive" while a request
-    // is in progress OR the last request ended less than this delay ago.
-    // 10 MB ≈ 80 s of video at 1 Mbps, hence a 90 s margin.
-    private readonly STREAM_IDLE_TIMEOUT_MS = 90 * 1000;
+    // Open-ended requests ("bytes=N-", sent by ExoPlayer) are served up to the end
+    // of the file, so the connection stays open for the whole playback (the player
+    // simply stops reading when its buffer is full): closing it means the player
+    // stopped, and the lock is released immediately.
+    // This short grace period only covers the gap between two requests (seek,
+    // players sending bounded ranges, which are still capped at MAX_CHUNK_SIZE).
+    private readonly STREAM_IDLE_TIMEOUT_MS = 10 * 1000;
 
     // userId -> current playback (only one movie/episode at a time per user)
     private readonly activeStreams = new Map<number, ActiveStream>();
@@ -169,13 +170,14 @@ export class StreamService {
                 return res.send('Requested range not satisfiable');
             }
 
-            // Fix 1: Limit the chunk size
-            const requestedEnd = parts[1] ? parseInt(parts[1], 10) : fileSize - 1;
-            const end = Math.min(
-                requestedEnd,
-                start + this.MAX_CHUNK_SIZE - 1,
-                fileSize - 1
-            );
+            // Fix 1: Limit the chunk size, only for bounded ranges ("bytes=N-M").
+            // Open-ended ranges ("bytes=N-") are served up to the end of the file so
+            // the connection lives as long as the playback (see STREAM_IDLE_TIMEOUT_MS).
+            // Memory stays bounded: pipe() applies backpressure and highWaterMark
+            // limits disk read-ahead.
+            const end = parts[1]
+                ? Math.min(parseInt(parts[1], 10), start + this.MAX_CHUNK_SIZE - 1, fileSize - 1)
+                : fileSize - 1;
 
             if (end < start) {
                 res.status(416).set({ 'Content-Range': `bytes */${fileSize}` });
