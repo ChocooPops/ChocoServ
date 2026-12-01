@@ -4,6 +4,7 @@ import { Version } from '../dto/version.interface';
 import { OS } from '../dto/os.enum';
 import { ReturnMessage } from 'src/common-interface/return-message.interface';
 import { AdminUserGuard } from "src/guard/admin-user.guard";
+import { VersionDto } from '../dto/version.dto';
 
 @Controller('version')
 export class VersionController {
@@ -32,7 +33,7 @@ export class VersionController {
 
     @UseGuards(AdminUserGuard)
     @Put()
-    public async updateVersionByOs(@Body() version: Version): Promise<ReturnMessage> {
+    public async updateVersionByOs(@Body() version: VersionDto): Promise<ReturnMessage> {
         return await this.versionService.updateVersionByOs(version);
     }
     

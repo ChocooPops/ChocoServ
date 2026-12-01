@@ -49,7 +49,8 @@ export class JwtAuthGuard implements CanActivate {
                 throw new UnauthorizedException(this.i18nService.t('common.AUTH.INVALID_EXPIRED_TOKEN'));
             }
 
-            request['user'] = payload;
+            // Always trust the role stored in DB, not the (possibly stale) role from the token
+            request['user'] = { ...payload, role: user.role };
 
         } catch (error) {
             throw new UnauthorizedException(this.i18nService.t('common.AUTH.USER_DISABLED_OR_NOT_EXIST'))

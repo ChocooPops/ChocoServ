@@ -11,6 +11,7 @@ import { UpdateUser } from '../dto/update-user.interface';
 import { FormatPathService } from 'src/common-service/format-path.service';
 import { ProfilPhotoService } from 'src/profil-photo/service/profil-photo.service';
 import * as bcrypt from 'bcryptjs';
+import { randomInt } from 'crypto';
 import { MailService } from 'src/common-service/mail.service';
 import { MovieService } from 'src/movie/service/movie.service';
 import { SeriesService } from 'src/series/service/series.service';
@@ -347,7 +348,7 @@ export class UserService {
                         let changePassword: boolean = false;
                         if (role !== Role.SUSPENDED || user.role !== Role.NOT_ACTIVATE) {
                             if (user.role === Role.NOT_ACTIVATE) {
-                                const password: string = `${this.randomizeString(user.pseudo)}-${this.randomizeString(user.firstName)}-${this.randomizeString(user.lastName)}-${this.randomizeString(user.email)}`;
+                                const password: string = this.generateRandomPassword();
                                 const hashedPassword = await bcrypt.hash(password, 15);
                                 user.password = hashedPassword;
                                 newPassWord = password;
@@ -474,24 +475,12 @@ export class UserService {
         }
     }
 
-    private randomizeString(input: string): string {
-        const symbols = ['!', '@', '#', '$', '%', '&', '*', '?'];
-        const numbers = '0123456789';
+    // Cryptographically secure password, not derived from the user's personal data
+    private generateRandomPassword(length: number = 20): string {
+        const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%&*?';
         let output = '';
-        for (const char of input) {
-            let newChar = char;
-            if (/[a-zA-Z]/.test(char) && Math.random() < 0.5) {
-                newChar = char.toUpperCase();
-            }
-            output += newChar;
-            if (Math.random() < 0.3) {
-                const randomSymbol = symbols[Math.floor(Math.random() * symbols.length)];
-                output += randomSymbol;
-            }
-            if (Math.random() < 0.3) {
-                const randomDigit = numbers[Math.floor(Math.random() * numbers.length)];
-                output += randomDigit;
-            }
+        for (let i = 0; i < length; i++) {
+            output += alphabet[randomInt(alphabet.length)];
         }
         return output;
     }

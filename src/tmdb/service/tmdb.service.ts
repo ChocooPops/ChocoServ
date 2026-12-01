@@ -78,7 +78,7 @@ export class TmdbService {
     public async getTmdbIdForMovieByTitleAndYear(title: string, year: number): Promise<number | null> {
         try {
             const paramYear = year && /^\d+$/.test(year?.toString()) && year > 1900 ? `&primary_release_year=${year}`: '';
-            const param: string = `&query=${title}${paramYear}`;
+            const param: string = `&query=${encodeURIComponent(String(title ?? ''))}${paramYear}`;
             const url: string = `${this.apiTMDBSearchMovie}?${this.apiKeyTMDB}${param}`;
             const response = await lastValueFrom(this.httpService.get(url));
             const id: number = Number(response.data.results[0].id);
@@ -88,7 +88,7 @@ export class TmdbService {
         }
     }
     public async searchMoviebByTitle(title: string): Promise<EditMovie> {
-        const param: string = `&query=${title}`;
+        const param: string = `&query=${encodeURIComponent(String(title ?? ''))}`;
         const url: string = `${this.apiTMDBSearchMovie}?${this.apiKeyTMDB}${param}`;
         const response = await lastValueFrom(this.httpService.get(url));
         const id: number = Number(response.data.results[0].id);
@@ -158,7 +158,7 @@ export class TmdbService {
     public async getTmdbIdForSeriesByTitleAndYear(title: string, year: number): Promise<number | null> {
         try {
             const paramYear = year && /^\d+$/.test(year?.toString()) && year > 1900 ? `&primary_release_year=${year}`: '';
-            const param: string = `&query=${title}${paramYear}`;
+            const param: string = `&query=${encodeURIComponent(String(title ?? ''))}${paramYear}`;
             const url: string = `${this.apiTMDBSearchTv}?${this.apiKeyTMDB}${param}`;
             const response = await lastValueFrom(this.httpService.get(url));
             const id: number = Number(response.data.results[0].id);
@@ -168,7 +168,7 @@ export class TmdbService {
         }
     }
     public async searchSeriesByTitle(title: string): Promise<any> {
-        const param: string = `&query=${title}`;
+        const param: string = `&query=${encodeURIComponent(String(title ?? ''))}`;
         const url: string = `${this.apiTMDBSearchTv}?${this.apiKeyTMDB}${param}`;
         const response = await lastValueFrom(this.httpService.get(url));
         const id: number = Number(response.data.results[0].id);

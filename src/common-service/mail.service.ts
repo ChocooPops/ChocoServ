@@ -113,13 +113,23 @@ export class MailService {
     public async sendFormulaire(form: FormSupport, lang: string): Promise<any> {
         const theme = this.i18nService.t('common.MAIL.FORM.THEME', { lang });
         const description = this.i18nService.t('common.MAIL.FORM.DESCRIPTION', { lang });
-        const html: string = `<p>${theme} : ${form.areaConcerned}<br>${description} : ${form.description}</p>`;
+        // User input is escaped to prevent HTML injection (phishing links, etc.) in the admin mailbox
+        const html: string = `<p>${this.escapeHtml(theme)} : ${this.escapeHtml(form.areaConcerned)}<br>${this.escapeHtml(description)} : ${this.escapeHtml(form.description).replace(/\r?\n/g, '<br>')}</p>`;
         return await this.transporter.sendMail({
             from: this.configService.get<string>('MAIL_FROM'),
             to: this.configService.get('MAIL_USER'),
-            subject: form.subject,
+            subject: String(form.subject).replace(/[\r\n]+/g, ' ').slice(0, 200),
             html,
         });
+    }
+
+    private escapeHtml(value: unknown): string {
+        return String(value ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
     }
 
 }

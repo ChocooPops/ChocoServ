@@ -2,6 +2,7 @@ import { Controller, Get, Param, ParseIntPipe } from '@nestjs/common';
 import { TmdbService } from '../service/tmdb.service';
 import { EditMovie } from 'src/movie/dto/edit-movie.interface';
 import { Credit } from 'src/credit/dto/credit.interface';
+import { KeywordPipe } from 'src/common-validation/pipes';
 
 @Controller('tmdb')
 export class TmdbController {
@@ -9,7 +10,7 @@ export class TmdbController {
     constructor(private readonly tmdbService: TmdbService) { }
 
     @Get('search-movie-tmdb/:movie')
-    async searchMovieByTitleOrTmdbId(@Param('movie') movie: string): Promise<EditMovie> {
+    async searchMovieByTitleOrTmdbId(@Param('movie', KeywordPipe) movie: string): Promise<EditMovie> {
         const isNumeric = /^\d+$/.test(movie);
         if (isNumeric) {
             return await this.tmdbService.searchMovieByTmdbId(Number(movie), null);
@@ -18,7 +19,7 @@ export class TmdbController {
         }
     }
     @Get('search-movie-library/:mediaLibraryId')
-    async searchMovieByMediaLibraryId(@Param('mediaLibraryId') mediaLibraryId: string): Promise<EditMovie> {
+    async searchMovieByMediaLibraryId(@Param('mediaLibraryId', KeywordPipe) mediaLibraryId: string): Promise<EditMovie> {
         const isNumeric = /^\d+$/.test(mediaLibraryId);
         if (isNumeric) {
             return await this.tmdbService.searchMovieByTmdbId(Number(mediaLibraryId), null);
@@ -28,7 +29,7 @@ export class TmdbController {
     }
 
     @Get('search-series-tmdb/:series')
-    async searchSeriesByTitleOrTmdbId(@Param('series') series: string): Promise<EditMovie> {
+    async searchSeriesByTitleOrTmdbId(@Param('series', KeywordPipe) series: string): Promise<EditMovie> {
         const isNumeric = /^\d+$/.test(series);
         if (isNumeric) {
             return await this.tmdbService.searchSeriesByTmdbId(Number(series), null, null);
@@ -37,7 +38,7 @@ export class TmdbController {
         }
     }
     @Get('search-series-library/:mediaLibraryId')
-    async searchSeriesByMediaLibraryId(@Param('mediaLibraryId') series: string): Promise<EditMovie> {
+    async searchSeriesByMediaLibraryId(@Param('mediaLibraryId', KeywordPipe) series: string): Promise<EditMovie> {
         const isNumeric = /^\d+$/.test(series);
         if (isNumeric) {
             return await this.tmdbService.searchSeriesByTmdbId(Number(series), null, null);
@@ -53,7 +54,7 @@ export class TmdbController {
     }
 
     @Get('search-credit-by-full-name/:name')
-    async searchCreditByFullName(@Param('name') name: string): Promise<Credit> {
+    async searchCreditByFullName(@Param('name', KeywordPipe) name: string): Promise<Credit> {
         return await this.tmdbService.searchCreditByFullName(name);
     }
 

@@ -1,4 +1,4 @@
-import { Controller, Get, Put, UseGuards, Body } from '@nestjs/common';
+import { Controller, Get, Put, UseGuards, Body, ParseArrayPipe } from '@nestjs/common';
 import { NewsVideoRunning } from '../dto/news-video-running.interface';
 import { EditNewsVideoRunning } from '../dto/edit-news-video-running.interface';
 import { ReturnMessage } from 'src/common-interface/return-message.interface';
@@ -6,6 +6,9 @@ import { AdminUserGuard } from "src/guard/admin-user.guard";
 import { NewsVideoRunningService } from '../service/news-video-running.service';
 import { MediaType } from 'src/media/dto/media-type.enum';
 import { CurrentUser } from 'src/guard/current-user.guard';
+import { EditNewsVideoRunningDto } from '../dto/edit-news-video-running.dto';
+
+const NEWS_VIDEO_RUNNING_ARRAY_PIPE = new ParseArrayPipe({ items: EditNewsVideoRunningDto, whitelist: true, stopAtFirstError: true });
 
 @Controller('news-video-running')
 export class NewsVideoRunningController {
@@ -34,13 +37,13 @@ export class NewsVideoRunningController {
 
     @UseGuards(AdminUserGuard)
     @Put('movies')
-    async modifyNewsMovieRunning(@Body() newsUpdate: EditNewsVideoRunning[]): Promise<ReturnMessage> {
+    async modifyNewsMovieRunning(@Body(NEWS_VIDEO_RUNNING_ARRAY_PIPE) newsUpdate: EditNewsVideoRunning[]): Promise<ReturnMessage> {
         return await this.newsVideoRunningService.updateNewsVideoRunning(newsUpdate, MediaType.MOVIE);
     }
 
     @UseGuards(AdminUserGuard)
     @Put('series')
-    async modifyNewsSeriesRunning(@Body() newsUpdate: EditNewsVideoRunning[]): Promise<ReturnMessage> {
+    async modifyNewsSeriesRunning(@Body(NEWS_VIDEO_RUNNING_ARRAY_PIPE) newsUpdate: EditNewsVideoRunning[]): Promise<ReturnMessage> {
         return await this.newsVideoRunningService.updateNewsVideoRunning(newsUpdate,  MediaType.SERIES);
     }
 

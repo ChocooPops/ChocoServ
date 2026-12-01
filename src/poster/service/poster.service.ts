@@ -7,14 +7,14 @@ import { EditMedia } from 'src/media/dto/edit-media.interface';
 import { SelectionType } from 'src/selection/dto/selection-type.enum';
 import { PosterType } from '../dto/poster-type.enum';
 import { EditPoster } from 'src/media/dto/edit-poster.interface';
-import { exec } from "child_process";
+import { execFile } from "child_process";
 import { promisify } from "util";
 import { EditSeason } from 'src/series/dto/edit-season.interface';
 import { EditEpisode } from 'src/series/dto/edit-episode.interface';
 import { Media } from 'src/media/dto/media.interface';
 import { Poster } from 'src/media/dto/poster.interface';
 import { I18nService } from 'nestjs-i18n';
-const execPromise = promisify(exec);
+const execFilePromise = promisify(execFile);
 
 @Injectable()
 export class PosterService {
@@ -475,8 +475,8 @@ export class PosterService {
 
     private async execFfmpegCommandToCompressedImage(originelPoster: string, scale: string, newPoster: string): Promise<ReturnMessage> {
         try {
-            const command = `ffmpeg -i ${originelPoster} -vf scale=${scale} -c:v libwebp -quality 80 -y ${newPoster}`;
-            const { stdout } = await execPromise(command);
+            // execFile: no shell, arguments are never interpreted (prevents command injection)
+            await execFilePromise('ffmpeg', ['-i', originelPoster, '-vf', `scale=${scale}`, '-c:v', 'libwebp', '-quality', '80', '-y', newPoster]);
             return {
                 id: 1,
                 state: true,

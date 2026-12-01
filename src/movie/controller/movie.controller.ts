@@ -2,11 +2,12 @@ import { Controller, Get, Post, Put, Delete, Body, Param, ParseIntPipe, UseGuard
 import { MovieService } from '../service/movie.service';
 import { Movie } from '../dto/movie.interface';
 import { ReturnMessage } from 'src/common-interface/return-message.interface';
-import { EditMovie } from '../dto/edit-movie.interface';
 import { AdminUserGuard } from 'src/guard/admin-user.guard';
 import { Node } from 'src/common-interface/node.interface';
 import { CurrentUser } from 'src/guard/current-user.guard';
 import { StatState } from 'src/stat-user/dto/stat-state.enum';
+import { EditMovieDto } from '../dto/edit-movie.dto';
+import { KeywordPipe } from 'src/common-validation/pipes';
 
 @Controller('movie')
 export class MovieController {
@@ -19,7 +20,7 @@ export class MovieController {
     }
 
     @Get('research/:keyWord')
-    async getMovieByResearch(@Param('keyWord') keyWord: string): Promise<Movie[]> {
+    async getMovieByResearch(@Param('keyWord', KeywordPipe) keyWord: string): Promise<Movie[]> {
         return await this.movieService.getMovieByResearch(keyWord);
     }
 
@@ -40,13 +41,13 @@ export class MovieController {
 
     @UseGuards(AdminUserGuard)
     @Post('add')
-    async addData(@Body() newData: EditMovie): Promise<ReturnMessage> {
+    async addData(@Body() newData: EditMovieDto): Promise<ReturnMessage> {
         return await this.movieService.insertNewMovie(newData, true);
     }
 
     @UseGuards(AdminUserGuard)
     @Put('modify')
-    async updateData(@Body() updatedData: EditMovie): Promise<ReturnMessage> {
+    async updateData(@Body() updatedData: EditMovieDto): Promise<ReturnMessage> {
         return await this.movieService.updateMovie(updatedData);
     }
 

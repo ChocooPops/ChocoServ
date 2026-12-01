@@ -16,8 +16,11 @@ export class AdminUserGuard implements CanActivate {
     async canActivate(context: ExecutionContext): Promise<boolean> {
         const request = context.switchToHttp().getRequest();
         const user = request.user;
+        if (!user?.sub) {
+            throw new UnauthorizedException(this.i18nService.t("common.AUTH.UNAUTHENTICATED_USER"));
+        }
         const currentUser: User = await this.userService.getRoleByUserId(user.sub);
-        if (!user || !currentUser) {
+        if (!currentUser) {
             throw new UnauthorizedException(this.i18nService.t("common.AUTH.UNAUTHENTICATED_USER"));
         }
 

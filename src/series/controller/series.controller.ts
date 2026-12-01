@@ -2,12 +2,13 @@ import { Controller, Get, Post, Put, Delete, Body, Param, ParseIntPipe, UseGuard
 import { SeriesService } from '../service/series.service';
 import { Series } from '../dto/series.interface';
 import { ReturnMessage } from 'src/common-interface/return-message.interface';
-import { EditSeries } from '../dto/edit-series.interface';
 import { AdminUserGuard } from 'src/guard/admin-user.guard';
 import { Episode } from '../dto/episode.interface';
 import { Node } from 'src/common-interface/node.interface';
 import { CurrentUser } from 'src/guard/current-user.guard';
 import { StatState } from 'src/stat-user/dto/stat-state.enum';
+import { EditSeriesDto } from '../dto/edit-series.dto';
+import { KeywordPipe } from 'src/common-validation/pipes';
 
 @Controller('series')
 export class SeriesController {
@@ -20,7 +21,7 @@ export class SeriesController {
     }
 
     @Get('research/:keyWord')
-    async getMovieByResearch(@Param('keyWord') keyWord: string): Promise<Series[]> {
+    async getMovieByResearch(@Param('keyWord', KeywordPipe) keyWord: string): Promise<Series[]> {
         return await this.seriesService.getSeriesByResearch(keyWord);
     }
 
@@ -35,12 +36,12 @@ export class SeriesController {
     }
 
     @Get('first-episode/:seriesId')
-    async getFirstEpisodeBySeason(@Param('seriesId') seriesId: number): Promise<Episode> {
+    async getFirstEpisodeBySeason(@Param('seriesId', ParseIntPipe) seriesId: number): Promise<Episode> {
         return await this.seriesService.getFirstEpisodeBySeason(seriesId);
     }
 
     @Get('last-episode-watched/:seriesId')
-    async getLastWatchedEpisode(@CurrentUser('sub') userId: number, @Param('seriesId') seriesId: number): Promise<Episode> {
+    async getLastWatchedEpisode(@CurrentUser('sub') userId: number, @Param('seriesId', ParseIntPipe) seriesId: number): Promise<Episode> {
         return await this.seriesService.getLastWatchedEpisode(userId, seriesId);
     }
 
@@ -56,13 +57,13 @@ export class SeriesController {
 
     @UseGuards(AdminUserGuard)
     @Post('add')
-    async addData(@Body() newData: EditSeries): Promise<ReturnMessage> {
+    async addData(@Body() newData: EditSeriesDto): Promise<ReturnMessage> {
         return await this.seriesService.insertNewSeries(newData, true);
     }
 
     @UseGuards(AdminUserGuard)
     @Put('modify')
-    async modify(@Body() modifyData: EditSeries): Promise<ReturnMessage> {
+    async modify(@Body() modifyData: EditSeriesDto): Promise<ReturnMessage> {
         return await this.seriesService.updateSeries(modifyData);
     }
 

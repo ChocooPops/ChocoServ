@@ -4,6 +4,8 @@ import { Job } from '../dto/job.enum';
 import { Credit } from '../dto/credit.interface';
 import { ReturnMessage } from 'src/common-interface/return-message.interface';
 import { AdminUserGuard } from 'src/guard/admin-user.guard';
+import { CreditDto } from '../dto/credit.dto';
+import { KeywordPipe } from 'src/common-validation/pipes';
 
 @Controller('credit')
 export class CreditController {
@@ -16,7 +18,7 @@ export class CreditController {
     }
 
     @Get('research/:keyword')
-    public async getCreditByResearch(@Param('keyword') keyword: string): Promise<Credit[]> {
+    public async getCreditByResearch(@Param('keyword', KeywordPipe) keyword: string): Promise<Credit[]> {
         return await this.creditService.getCreditByResearch(keyword);
     }
 
@@ -33,13 +35,13 @@ export class CreditController {
 
     @UseGuards(AdminUserGuard)
     @Post('add')
-    public async addNewCredit(@Body() newCredit: Credit): Promise<ReturnMessage> {
+    public async addNewCredit(@Body() newCredit: CreditDto): Promise<ReturnMessage> {
         return await this.creditService.addNewCredit(newCredit);
     }
 
     @UseGuards(AdminUserGuard)
     @Put('modify')
-    public async modifyCredit(@Body() updateCredit: Credit): Promise<ReturnMessage> {
+    public async modifyCredit(@Body() updateCredit: CreditDto): Promise<ReturnMessage> {
         return await this.creditService.modifyCredit(updateCredit);
     }
 

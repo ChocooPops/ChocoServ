@@ -3,9 +3,9 @@ import * as path from 'path';
 import * as fs from 'fs-extra';
 import { ReturnMessage } from "src/common-interface/return-message.interface";
 import { MediaType } from "src/media/dto/media-type.enum";
-import { exec } from "child_process";
+import { execFile } from "child_process";
 import { promisify } from "util";
-const execPromise = promisify(exec);
+const execFilePromise = promisify(execFile);
 
 @Injectable({})
 export class UploadImageService {
@@ -202,8 +202,8 @@ export class UploadImageService {
         if (extension !== '.webp') {
             const parsedPath = path.parse(inputPath);
             const outputPath: string = path.join(parsedPath.dir, `${parsedPath.name}.webp`);
-            const command: string = `ffmpeg -i ${inputPath} -c:v libwebp -y ${outputPath}`;
-            const { stdout } = await execPromise(command);
+            // execFile: no shell, arguments are never interpreted (prevents command injection)
+            await execFilePromise('ffmpeg', ['-i', inputPath, '-c:v', 'libwebp', '-y', outputPath]);
             await this.deleteFileOrFolder(inputPath);
             return path.basename(outputPath);
         } else {

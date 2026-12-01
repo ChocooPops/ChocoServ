@@ -14,7 +14,7 @@ import { MediaMetadata } from '../dto/media-metadata.interface';
 import * as fs from 'fs/promises';
 import { statSync } from 'fs';
 import { promisify } from "util";
-import { exec } from 'child_process';
+import { execFile } from 'child_process';
 import { MovieService } from 'src/movie/service/movie.service';
 import { SeriesService } from 'src/series/service/series.service';
 import { MediaLibrary } from '../dto/media-library.interface';
@@ -23,7 +23,7 @@ import { Media } from 'src/media/dto/media.interface';
 import { EditMovie } from 'src/movie/dto/edit-movie.interface';
 import { ISO_3166_1 } from 'src/media/dto/iso-3166-1.enum';
 import { Movie } from 'src/movie/dto/movie.interface';
-const execPromise = promisify(exec);
+const execFilePromise = promisify(execFile);
 import { SeriesScannerService, ScannedSeries } from 'src/common-service/series-scanner.service';
 import { EditSeries } from 'src/series/dto/edit-series.interface';
 import { Season } from 'src/series/dto/season.interface';
@@ -954,8 +954,15 @@ export class LibraryService {
         const bytes = BigInt(statSync(filePath).size);
 
         // Ajout de width et height dans -show_entries
-        const command = `ffprobe -v error -select_streams v:0 -show_entries stream=r_frame_rate,nb_frames,width,height -show_entries format=duration -of json "${filePath}"`;
-        const { stdout } = await execPromise(command);
+        // execFile: no shell, the file name (coming from disk) is never interpreted (prevents command injection)
+        const { stdout } = await execFilePromise('ffprobe', [
+            '-v', 'error',
+            '-select_streams', 'v:0',
+            '-show_entries', 'stream=r_frame_rate,nb_frames,width,height',
+            '-show_entries', 'format=duration',
+            '-of', 'json',
+            filePath
+        ], { maxBuffer: 10 * 1024 * 1024 });
         const probeData = JSON.parse(stdout);
 
         // Durée en millisecondes
@@ -1282,8 +1289,10 @@ export class LibraryService {
                 // ── 5. Phase TMDB hors transaction ────────────────────────────
                 await conn.release();
 
-                const tmdbWhereClause5a = mediaLibraryId ? `AND ml.id = '${mediaLibraryId}'`         : '';
-                const tmdbWhereClause5b = mediaLibraryId ? `AND ml_series.id = '${mediaLibraryId}'`  : '';
+                // Bound parameters instead of string interpolation (prevents SQL injection)
+                const tmdbWhereClause5a = mediaLibraryId ? `AND ml.id = ?`        : '';
+                const tmdbWhereClause5b = mediaLibraryId ? `AND ml_series.id = ?` : '';
+                const tmdbWhereParams: any[] = mediaLibraryId ? [mediaLibraryId] : [];
 
                 // 5a. Nouvelles séries sans Media → insertNewSeries complet
                 const seriesWithoutMedia: MediaLibrary[] = await this.pool.query(
@@ -1292,7 +1301,7 @@ export class LibraryService {
                     AND ml.tmdbId > 0
                     ${tmdbWhereClause5a}
                     AND NOT EXISTS (SELECT 1 FROM Media m WHERE m.mediaLibraryId = ml.id)`,
-                    [libraryId]
+                    [libraryId, ...tmdbWhereParams]
                 );
 
                 for (const ml of seriesWithoutMedia) {
@@ -1330,7 +1339,7 @@ export class LibraryService {
                                 AND NOT EXISTS (SELECT 1 FROM Episode e WHERE e.mediaLibraryId = ml_e.id)
                         )
                     )`,
-                    [libraryId]
+                    [libraryId, ...tmdbWhereParams]
                 );
 
                 for (const ml of seriesWithNewContent) {

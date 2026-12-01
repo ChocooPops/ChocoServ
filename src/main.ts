@@ -6,6 +6,8 @@ import * as express from 'express';
 import { ConfigService } from '@nestjs/config';
 import helmet from 'helmet';
 import { LoggerService } from './common-service/logger.service';
+import { timingSafeEqual } from 'crypto';
+import { ValidationPipe } from '@nestjs/common';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
@@ -24,6 +26,22 @@ async function bootstrap() {
       'HEADER_SECRET_API or HEADER_NAME_FIELD_SECRET_API is missing from the environment variables !'
     );
   }
+
+  const jwtSecret = configService.get<string>('JWT_SECRET');
+  if (!jwtSecret) {
+    throw new Error('JWT_SECRET is missing from the environment variables !');
+  }
+  if (jwtSecret.length < 32) {
+    console.warn('⚠️  JWT_SECRET is shorter than 32 characters: use a long random value (e.g. 64 hex chars).');
+  }
+
+  const secretHeaderBuffer = Buffer.from(secretHeaderValue);
+  const isValidSecretHeader = (value: unknown): boolean => {
+    if (typeof value !== 'string') return false;
+    const valueBuffer = Buffer.from(value);
+    // Constant-time comparison (prevents timing attacks on the secret)
+    return valueBuffer.length === secretHeaderBuffer.length && timingSafeEqual(valueBuffer, secretHeaderBuffer);
+  };
 
   // ──────────────────────────────────────────
   // 1. HELMET
@@ -64,14 +82,13 @@ async function bootstrap() {
   });
 
   // ──────────────────────────────────────────
-  // 3. STATIC FILES & BODY PARSER
+  // 3. STATIC FILES
   // ──────────────────────────────────────────
-  app.use('/uploads', express.static(join(__dirname, '..', 'uploads')));
-  app.use(bodyParser.json({ limit: '150mb' }));
-  app.use(bodyParser.urlencoded({ limit: '150mb', extended: true }));
+  app.use('/uploads', express.static(join(__dirname, '..', 'uploads'), { dotfiles: 'deny', index: false }));
 
   // ──────────────────────────────────────────
   // 4. SECRET HEADER AUTHENTICATION
+  // (before the body parser: unauthenticated clients cannot make the server parse 150 MB bodies)
   // ──────────────────────────────────────────
   const loggerService = app.get(LoggerService);
   app.use((req, res, next) => {
@@ -81,7 +98,7 @@ async function bootstrap() {
 
     const requestHeaderValue = req.headers[headerName.toLowerCase()];
 
-    if (requestHeaderValue === secretHeaderValue) {
+    if (isValidSecretHeader(requestHeaderValue)) {
       return next();
     }
 
@@ -94,6 +111,26 @@ async function bootstrap() {
       error: 'Forbidden',
     });
   });
+
+  // ──────────────────────────────────────────
+  // 4b. BODY PARSER (large limit for base64 images)
+  // ──────────────────────────────────────────
+  app.use(bodyParser.json({ limit: '150mb' }));
+  app.use(bodyParser.urlencoded({ limit: '150mb', extended: true }));
+
+  // ──────────────────────────────────────────
+  // 4c. INPUT VALIDATION (class-validator DTOs)
+  // ──────────────────────────────────────────
+  // - Only parameters typed with a DTO class are validated (see src/**/dto/*.dto.ts).
+  // - whitelist: properties without a validation decorator are stripped (no mass assignment).
+  // - transform stays disabled so primitive @Query/@Param values keep their current behaviour.
+  app.useGlobalPipes(new ValidationPipe({
+    whitelist: true,
+    forbidNonWhitelisted: false,
+    transform: false,
+    stopAtFirstError: true,
+    validationError: { target: false, value: false },
+  }));
 
   // ──────────────────────────────────────────
   // 5. LISTEN ON LOCALHOST

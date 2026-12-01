@@ -1,8 +1,8 @@
 import { Controller, Get, Post, Body } from '@nestjs/common';
 import { Support } from '../dto/support.interface';
-import { FormSupport } from '../dto/form-support.interface';
 import { ReturnMessage } from 'src/common-interface/return-message.interface';
 import { SupportService } from '../service/support.service';
+import { FormSupportDto } from '../dto/form-support.dto';
 
 @Controller('support')
 export class SupportController {
@@ -15,7 +15,7 @@ export class SupportController {
     }
 
     @Post()
-    public async sendFormByEmail(@Body() form: FormSupport): Promise<ReturnMessage> {
+    public async sendFormByEmail(@Body() form: FormSupportDto): Promise<ReturnMessage> {
         return await this.supportService.sendFormByEmail(form);
     }
 }

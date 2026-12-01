@@ -19,7 +19,8 @@
         "USER_DISABLED_OR_NOT_EXIST": "Utilisateur désactivé ou inexistant",
         "INVALID_EXPIRED_TOKEN": "Token invalide ou expiré",
         "UNAUTHENTICATED_USER": "Utilisateur non authentifié",
-        "USER_ACCOUNT_NOT_ADMIN": "Compte utilisateur non admin"
+        "USER_ACCOUNT_NOT_ADMIN": "Compte utilisateur non admin",
+        "TOO_MANY_ATTEMPTS": "Trop de tentatives, veuillez réessayer plus tard"
     },
     "USER": {
         "MEDIA_REMOVED_FROM_LIST": "Media supprimé de votre liste",

@@ -1,13 +1,24 @@
-import { Controller, ParseIntPipe, Param, Query, Get } from '@nestjs/common';
+import { Controller, ParseIntPipe, Param, Query, Get, DefaultValuePipe, ParseEnumPipe } from '@nestjs/common';
 import { UserCategoryPreferences } from '../dto/user-category-preferences.interface';
 import { StatUserService } from '../service/stat-user.service';
 import { CurrentUser } from 'src/guard/current-user.guard';
+import { resolveTargetUserId } from 'src/guard/target-user.util';
+import { Role } from 'src/user/dto/role.enum';
 import { WatchTimeStats } from '../dto/watch-time-stats.interface';
 import { WatchingStatsResponse } from '../dto/watching-stats-response.interface';
 import { PeriodType } from '../dto/period.type';
 import { ContentType } from '../dto/content.type';
 import { TopMediaResponse } from '../dto/top-media-response.interface';
 import { MediaTypeFilter } from '../dto/media-type-filter.interface';
+import { DateQueryPipe } from 'src/common-validation/pipes';
+
+// Allowed values of the string-literal query parameters (used by ParseEnumPipe)
+const PERIOD_TYPES: Record<PeriodType, PeriodType> = { day: 'day', week: 'week', month: 'month', year: 'year' };
+const CONTENT_TYPES: Record<ContentType, ContentType> = { all: 'all', movies: 'movies', series: 'series' };
+const MEDIA_TYPE_FILTERS: Record<MediaTypeFilter, MediaTypeFilter> = { all: 'all', MOVIE: 'MOVIE', SERIES: 'SERIES' };
+const MAX_LIMIT: number = 100;
+
+const clampLimit = (limit: number): number => Math.min(Math.max(limit, 1), MAX_LIMIT);
 
 @Controller('stat-user')
 export class StatUserController {
@@ -16,58 +27,58 @@ export class StatUserController {
 
   @Get(':userId/categories/preferences')
   async getPreferredCategories(
-    @CurrentUser('sub') userIdToken: number,
+    @CurrentUser() currentUser: { sub: number, role: Role },
     @Param('userId', ParseIntPipe) userId: number,
-    @Query('limit', ParseIntPipe) limit: number = 10,
+    @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number,
   ): Promise<UserCategoryPreferences> {
     return this.statUserService.getUserPreferredCategories(
-      userId > 0 ? userId : userIdToken,
-      limit,
+      resolveTargetUserId(currentUser, userId),
+      clampLimit(limit),
     );
   }
 
   @Get(':userId/categories/preferences-weighted')
   async getPreferredCategoriesWeighted(
-    @CurrentUser('sub') userIdToken: number,
+    @CurrentUser() currentUser: { sub: number, role: Role },
     @Param('userId', ParseIntPipe) userId: number,
-    @Query('limit', ParseIntPipe) limit: number = 10,
+    @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number,
   ): Promise<UserCategoryPreferences> {
     return this.statUserService.getUserPreferredCategoriesWeighted(
-      userId > 0 ? userId : userIdToken,
-      limit,
+      resolveTargetUserId(currentUser, userId),
+      clampLimit(limit),
     );
   }
 
   @Get(':userId/categories/preferences-by-time')
   async getPreferredCategoriesByTime(
-    @CurrentUser('sub') userIdToken: number,
+    @CurrentUser() currentUser: { sub: number, role: Role },
     @Param('userId', ParseIntPipe) userId: number,
-    @Query('limit', ParseIntPipe) limit: number = 10,
+    @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number,
   ) {
     return this.statUserService.getUserPreferredCategoriesByTime(
-      userId > 0 ? userId : userIdToken,
-      limit,
+      resolveTargetUserId(currentUser, userId),
+      clampLimit(limit),
     );
   }
 
   @Get('users/:userId/watch-time')
   async getUserWatchTime(
-    @CurrentUser('sub') userIdToken: number,
+    @CurrentUser() currentUser: { sub: number, role: Role },
     @Param('userId', ParseIntPipe) userId: number,
   ): Promise<WatchTimeStats> {
-    return this.statUserService.getUserWatchTime(userId > 0 ? userId : userIdToken);
+    return this.statUserService.getUserWatchTime(resolveTargetUserId(currentUser, userId));
   }
 
   @Get('users/:userId/watching-history')
   async getUserWatchingHistory(
-    @CurrentUser('sub') userIdToken: number,
+    @CurrentUser() currentUser: { sub: number, role: Role },
     @Param('userId', ParseIntPipe) userId: number,
-    @Query('startDate') startDate: string,
-    @Query('periodType') periodType: PeriodType = 'month',
-    @Query('contentType') contentType: ContentType = 'all',
+    @Query('startDate', DateQueryPipe) startDate: string,
+    @Query('periodType', new ParseEnumPipe(PERIOD_TYPES, { optional: true })) periodType: PeriodType = 'month',
+    @Query('contentType', new ParseEnumPipe(CONTENT_TYPES, { optional: true })) contentType: ContentType = 'all',
   ): Promise<WatchingStatsResponse> {
     return this.statUserService.getUserWatchingHistory(
-      userId > 0 ? userId : userIdToken,
+      resolveTargetUserId(currentUser, userId),
       startDate,
       periodType,
       contentType,
@@ -76,11 +87,11 @@ export class StatUserController {
 
   @Get('users/:userId/top-media')
   async getUserTopMedia(
-    @CurrentUser('sub') userIdToken: number,
+    @CurrentUser() currentUser: { sub: number, role: Role },
     @Param('userId', ParseIntPipe) userId: number,
-    @Query('mediaType') mediaType: MediaTypeFilter = 'all',
+    @Query('mediaType', new ParseEnumPipe(MEDIA_TYPE_FILTERS, { optional: true })) mediaType: MediaTypeFilter = 'all',
   ): Promise<TopMediaResponse> {
-    return this.statUserService.getUserTopMedia(userId > 0 ? userId : userIdToken, mediaType);
+    return this.statUserService.getUserTopMedia(resolveTargetUserId(currentUser, userId), mediaType);
   }
 
 }

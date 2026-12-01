@@ -1,10 +1,9 @@
 import { Controller, Post, Body } from '@nestjs/common';
 import { TokenModel } from './dto/token.interface';
 import { Public } from '../guard/public.decorator';
-import { AuthModel } from './dto/auth.interface';
 import { AuthService } from './auth.service';
 import { ReturnMessage } from 'src/common-interface/return-message.interface';
-import { RegisterUser } from 'src/user/dto/register-user.interface';
+import { EmailDto, LoginDto, RegisterUserDto, VerifyCodeDto } from './dto/auth.dto';
 
 @Controller('auth')
 export class AuthController {
@@ -13,26 +12,26 @@ export class AuthController {
 
     @Post('login')
     @Public()
-    async login(@Body() body: AuthModel): Promise<TokenModel> {
+    async login(@Body() body: LoginDto): Promise<TokenModel> {
         return await this.authService.signIn(body.email, body.password);
     }
 
     @Public()
     @Post('send-verification-code')
-    async createNewUserNotActivate(@Body() newUser: RegisterUser): Promise<ReturnMessage> {
+    async createNewUserNotActivate(@Body() newUser: RegisterUserDto): Promise<ReturnMessage> {
         return await this.authService.sendVerificationCode(newUser);
     }
 
     @Public()
     @Post('register')
-    async SendVerificationCode(@Body('verificationCode') code: number, @Body('email') email: string): Promise<ReturnMessage> {
-        return await this.authService.saveNewUserNotActivate(code, email);
+    async SendVerificationCode(@Body() body: VerifyCodeDto): Promise<ReturnMessage> {
+        return await this.authService.saveNewUserNotActivate(Number(body.verificationCode), body.email);
     }
     
     @Public()
     @Post('resend-verification-code')
-    async createNewCodeCodeByEmail(@Body('email') email: string): Promise<ReturnMessage> {
-        return await this.authService.createNewCodeCodeByEmail(email)
+    async createNewCodeCodeByEmail(@Body() body: EmailDto): Promise<ReturnMessage> {
+        return await this.authService.createNewCodeCodeByEmail(body.email)
     }
 
 }

@@ -3,9 +3,10 @@ import { LicenseService } from '../service/license.service';
 import { AdminUserGuard } from 'src/guard/admin-user.guard';
 import { License } from '../dto/license.interface';
 import { ReturnMessage } from 'src/common-interface/return-message.interface';
-import { EditLicense } from '../dto/edit-license.interface';
 import { Graph } from 'src/common-interface/graph.intrface';
 import { CurrentUser } from 'src/guard/current-user.guard';
+import { EditLicenseDto } from '../dto/edit-license.dto';
+import { KeywordPipe, ParseIdArrayPipe } from 'src/common-validation/pipes';
 
 @Controller('license')
 export class LicenseController {
@@ -28,7 +29,7 @@ export class LicenseController {
     }
 
     @Get('research/:keyWord')
-    async getAllLicenseWanted(@Param('keyWord') keyWord: string): Promise<License[]> {
+    async getAllLicenseWanted(@Param('keyWord', KeywordPipe) keyWord: string): Promise<License[]> {
         return await this.licenseService.getLicenseByResearched(keyWord);
     }
 
@@ -43,25 +44,25 @@ export class LicenseController {
 
     @UseGuards(AdminUserGuard)
     @Post('add')
-    async addData(@Body() newLicense: EditLicense): Promise<ReturnMessage> {
+    async addData(@Body() newLicense: EditLicenseDto): Promise<ReturnMessage> {
         return await this.licenseService.insertNewLicense(newLicense);
     }
 
     @UseGuards(AdminUserGuard)
     @Put('modify')
-    async updateData(@Body() updateLicense: EditLicense): Promise<ReturnMessage> {
+    async updateData(@Body() updateLicense: EditLicenseDto): Promise<ReturnMessage> {
         return await this.licenseService.updateLicense(updateLicense);
     }
 
     @UseGuards(AdminUserGuard)
     @Put('change-order-home-license')
-    async changeOrderHomeLicense(@Body() licenses: number[]): Promise<ReturnMessage> {
+    async changeOrderHomeLicense(@Body(new ParseIdArrayPipe()) licenses: number[]): Promise<ReturnMessage> {
         return await this.licenseService.updateOrderLicenseByPosition(licenses, 1);
     }
 
     @UseGuards(AdminUserGuard)
     @Put('change-order-research-license')
-    async changeOrderResearchLicense(@Body() licenses: number[]): Promise<ReturnMessage> {
+    async changeOrderResearchLicense(@Body(new ParseIdArrayPipe()) licenses: number[]): Promise<ReturnMessage> {
         return await this.licenseService.updateOrderLicenseByPosition(licenses, 0);
     }
 

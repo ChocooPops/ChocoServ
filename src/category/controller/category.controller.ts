@@ -3,9 +3,9 @@ import { AdminUserGuard } from "src/guard/admin-user.guard";
 import { CategoryService } from '../service/category.service';
 import { CategoryEntirely } from '../dto/categoryEntirely.interface';
 import { ReturnMessage } from 'src/common-interface/return-message.interface';
-import { Category } from '../dto/category.interface';
 import { CategorySimple } from '../dto/categorySimple.interface';
 import { Graph } from 'src/common-interface/graph.intrface';
+import { CategoryDto } from '../dto/category.dto';
 
 @Controller('category')
 export class CategoryController {
@@ -29,13 +29,13 @@ export class CategoryController {
 
     @UseGuards(AdminUserGuard)
     @Post('save-category')
-    async saveNewCategory(@Body() category: Category): Promise<ReturnMessage> {
+    async saveNewCategory(@Body() category: CategoryDto): Promise<ReturnMessage> {
         return await this.categoryService.insertNewCategory(category);
     }
 
     @UseGuards(AdminUserGuard)
     @Put('update-category')
-    async modifyMoviesIntoCategory(@Body() categoryUpdated: Category): Promise<ReturnMessage> {
+    async modifyMoviesIntoCategory(@Body() categoryUpdated: CategoryDto): Promise<ReturnMessage> {
         return await this.categoryService.updateCategoryById(categoryUpdated);
     }
 
