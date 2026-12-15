@@ -10,7 +10,7 @@ import { VerifTimerShowService } from 'src/common-service/verif-timer-show.servi
 import { MediaType } from 'src/media/dto/media-type.enum';
 import { MovieService } from 'src/movie/service/movie.service';
 import { SeriesService } from 'src/series/service/series.service';
-import { exec, execFile } from 'child_process';
+import { execFile } from 'child_process';
 import { promisify } from 'util';
 import * as path from 'path';
 import * as fs from 'fs/promises';
@@ -20,7 +20,6 @@ import { Movie } from 'src/movie/dto/movie.interface';
 import { Series } from 'src/series/dto/series.interface';
 import { UserTabService } from 'src/user/service/user-tab/user-tab.service';
 
-const execAsync = promisify(exec);
 const execFileAsync = promisify(execFile);
 
 const ORIGINAL_AUDIO_LANGS = ['orig', 'und', 'zxx', 'jpn', 'chi'];
@@ -216,16 +215,14 @@ export class NewsVideoRunningService {
 
     private async getOriginalAudioStreamIndex(inputPath: string): Promise<number> {
         try {
-            const ffprobeCommand = [
-                'ffprobe',
-                '-v quiet',
-                '-print_format json',
+            // execFile: no shell, the file name is never interpreted (prevents command injection)
+            const { stdout } = await execFileAsync('ffprobe', [
+                '-v', 'quiet',
+                '-print_format', 'json',
                 '-show_streams',
-                '-select_streams a',
-                `"${inputPath}"`
-            ].join(' ');
-
-            const { stdout } = await execAsync(ffprobeCommand);
+                '-select_streams', 'a',
+                inputPath
+            ], { maxBuffer: 10 * 1024 * 1024 });
             const probeData = JSON.parse(stdout) as {
                 streams: Array<{ index: number; tags?: { language?: string, title?: string } }>
             };

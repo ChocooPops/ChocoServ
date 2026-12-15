@@ -1,4 +1,4 @@
-import { Controller, Get, Param, UseGuards, Query, ParseIntPipe, Body, Post } from '@nestjs/common';
+import { Controller, Get, Param, UseGuards, Query, ParseIntPipe, Body, Post, ParseArrayPipe, ParseEnumPipe, BadRequestException } from '@nestjs/common';
 import { Media } from '../dto/media.interface';
 import { MovieService } from 'src/movie/service/movie.service';
 import { SeriesService } from 'src/series/service/series.service';
@@ -10,6 +10,10 @@ import { FILTERS } from '../dto/catalog/filters.interface';
 import { SortCatalog } from '../dto/catalog/sort-catalog.enum';
 import { MediaSubstitutionSerivce } from '../service/media-substitution/media-substitution.service';
 import { MediaService } from '../service/media/media.service';
+import { resolveTargetUserId } from 'src/guard/target-user.util';
+import { Role } from 'src/user/dto/role.enum';
+import { FilterDto, MAX_CATALOG_FILTERS } from '../dto/catalog/filters.dto';
+import { KeywordPipe } from 'src/common-validation/pipes';
 
 @Controller('media')
 export class MediaController {
@@ -20,13 +24,15 @@ export class MediaController {
         private readonly mediaSubstitutionSerivce: MediaSubstitutionSerivce
     ) { }
 
+    private readonly MAX_CATALOG_COUNT: number = 200;
+
     @Get('nodes')
     async getNodesMedia(): Promise<any> {
         return await this.mediaService.getNodesMedia();
     }
 
     @Get('research/:keyword')
-    async getMediaByResearch(@CurrentUser('sub') userId: number, @Param('keyword') keyword: string): Promise<Media[]> {
+    async getMediaByResearch(@CurrentUser('sub') userId: number, @Param('keyword', KeywordPipe) keyword: string): Promise<Media[]> {
         const medias: Media[] = [];
         const items: any[] = await this.mediaService.getMediaByResearch(userId, keyword, [MediaType.MOVIE, MediaType.SERIES]);
         items.forEach((item: any) => {
@@ -41,27 +47,39 @@ export class MediaController {
 
     @Post('catalog')
     async getMediaByCatalogFilters(
-        @CurrentUser('sub') currentUserId: number,
-        @Query('sortFilter') sortFilter: SortCatalog,
+        @CurrentUser() currentUser: { sub: number, role: Role },
+        @Query('sortFilter', new ParseEnumPipe(SortCatalog, { optional: true })) sortFilter: SortCatalog,
         @Query('orderDirection') orderDirection: string,
         @Query('count') count: string,
         @Query('offset') offset: string,
         @Query('userId') userId: string,
-        @Body() filters: FILTERS[]
+        @Body(new ParseArrayPipe({ items: FilterDto, optional: true, whitelist: true, stopAtFirstError: true })) filters: FILTERS[]
     ) {
 
-        if (userId && this.mediaSubstitutionSerivce.isNumeric(userId) && Number(userId) > 0) {
-           currentUserId = Number(userId); 
+        if (filters && filters.length > MAX_CATALOG_FILTERS) {
+            throw new BadRequestException(`Too many filters (max ${MAX_CATALOG_FILTERS})`);
         }
+
+        // Only an admin may browse the catalog as another user (watch history, etc.)
+        const targetUserId: number = resolveTargetUserId(
+            currentUser,
+            userId && this.mediaSubstitutionSerivce.isNumeric(userId) ? Number(userId) : null
+        );
+
+        // Bound pagination to avoid huge queries
+        const parsedCount: number = Number(count);
+        const parsedOffset: number = Number(offset);
+        const safeCount: number = Number.isInteger(parsedCount) && parsedCount > 0 ? Math.min(parsedCount, this.MAX_CATALOG_COUNT) : 50;
+        const safeOffset: number = Number.isInteger(parsedOffset) && parsedOffset > 0 ? parsedOffset : 0;
 
         const medias: Media[] = [];
         const items: { medias: any[]; total: number } = await this.mediaSubstitutionSerivce.getMediaByCatalogFilters(
-            currentUserId,
+            targetUserId,
             sortFilter ?? SortCatalog.SHUFFLE,
             orderDirection !== 'false',
-            count ? Number(count) : 50,
-            offset ? Number(offset) : 0,
-            filters ?? []
+            safeCount,
+            safeOffset,
+            Array.isArray(filters) ? filters : []
         );
         items.medias.forEach((item: any) => {
             if (item.media.mediaType === MediaType.MOVIE) {

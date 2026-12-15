@@ -7,7 +7,9 @@ export class LoggerMiddleware implements NestMiddleware {
   constructor(private readonly logger: LoggerService) {}
 
   use(req: Request, res: Response, next: NextFunction): void {
-    const { method, originalUrl, ip } = req;
+    const { method, ip } = req;
+    // Never write JWTs (passed as ?token= on stream routes) into log files
+    const originalUrl: string = req.originalUrl.replace(/([?&](?:token|access_token)=)[^&]*/gi, '$1[REDACTED]');
     const start = Date.now();
 
     const originalJson = res.json.bind(res);

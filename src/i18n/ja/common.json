@@ -19,7 +19,8 @@
         "USER_DISABLED_OR_NOT_EXIST": "ユーザーが無効化されているか、存在しません",
         "INVALID_EXPIRED_TOKEN": "トークンが無効または期限切れです",
         "UNAUTHENTICATED_USER": "未認証のユーザーです",
-        "USER_ACCOUNT_NOT_ADMIN": "このアカウントは管理者ではありません"
+        "USER_ACCOUNT_NOT_ADMIN": "このアカウントは管理者ではありません",
+        "TOO_MANY_ATTEMPTS": "試行回数が多すぎます。しばらくしてから再度お試しください"
     },
     "USER": {
         "MEDIA_REMOVED_FROM_LIST": "メディアがリストから削除されました",
